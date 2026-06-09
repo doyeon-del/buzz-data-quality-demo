@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>버즈 데이터 품질 점검 · 키워드 추출 — 재현 데모</title>
+<meta name="description" content="데이터마케팅코리아 인턴 당시 버즈 데이터 작업을 합성 데이터로 재현한 데모. SQL 품질 점검 + 불용어 사전 기반 TF-IDF Before/After.">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+--navy:#0F1B2C;--navy-soft:#1E3A5F;--accent:#3563B0;--accent-bright:#2563EB;
+--accent-light:#EEF2F9;--accent-mid:#C8D5EA;--green:#0E8A5F;--red:#C0392B;--red-light:#FBEDEB;
+--ink:#0c1117;--body:#33373d;--muted:#6e7480;--muted-light:#a4a9b2;
+--border:#dde1e7;--border-soft:#ebeef2;--canvas:#ffffff;--parchment:#f6f7f9;
+--font:'Noto Sans KR',-apple-system,BlinkMacSystemFont,sans-serif;
+--r-sm:8px;--r-md:12px;--r-lg:18px;--r-pill:9999px;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:var(--font);background:var(--parchment);color:var(--ink);-webkit-font-smoothing:antialiased;line-height:1.5;}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px;}
+/* nav */
+.subnav{position:sticky;top:0;z-index:90;background:rgba(246,247,249,0.85);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:0.5px solid var(--border-soft);height:52px;display:flex;align-items:center;}
+.subnav .wrap{display:flex;align-items:center;justify-content:space-between;width:100%;}
+.subnav-title{font-size:15px;font-weight:700;letter-spacing:-0.02em;}
+.subnav a{font-size:13px;color:var(--muted);text-decoration:none;}
+.subnav a:hover{color:var(--accent-bright);}
+/* hero */
+.hero{padding:56px 0 40px;}
+.badge-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;}
+.badge{font-size:12px;font-weight:600;padding:4px 12px;border-radius:var(--r-pill);letter-spacing:-0.01em;}
+.badge-demo{background:#FFF4E0;color:#9A6700;border:0.5px solid #F0D9A8;}
+.badge-stack{background:var(--accent-light);color:var(--navy-soft);border:0.5px solid var(--accent-mid);}
+h1.title{font-size:33px;font-weight:700;letter-spacing:-0.035em;line-height:1.18;margin-bottom:14px;}
+.lede{font-size:16px;color:var(--body);line-height:1.65;letter-spacing:-0.01em;max-width:720px;}
+.lede strong{color:var(--ink);font-weight:600;}
+.disclaim{margin-top:20px;background:var(--canvas);border:0.5px solid var(--border);border-left:3px solid #E0A93C;border-radius:var(--r-sm);padding:13px 16px;font-size:13px;color:var(--muted);line-height:1.6;}
+.disclaim b{color:var(--body);font-weight:600;}
+/* section */
+section{margin-bottom:18px;}
+.card{background:var(--canvas);border:0.5px solid var(--border);border-radius:var(--r-lg);padding:28px 30px;}
+.eyebrow{font-size:12px;font-weight:600;color:var(--accent-bright);letter-spacing:0.02em;text-transform:uppercase;margin-bottom:7px;}
+.h2{font-size:21px;font-weight:700;letter-spacing:-0.025em;margin-bottom:6px;}
+.sub{font-size:14px;color:var(--muted);line-height:1.6;margin-bottom:22px;letter-spacing:-0.01em;}
+/* kpi */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+.kpi{background:var(--parchment);border:0.5px solid var(--border-soft);border-radius:var(--r-md);padding:16px 14px;}
+.kpi-v{font-size:25px;font-weight:700;letter-spacing:-0.03em;color:var(--ink);line-height:1;}
+.kpi-v small{font-size:13px;font-weight:500;color:var(--muted);}
+.kpi-l{font-size:12px;color:var(--muted);margin-top:7px;letter-spacing:-0.01em;line-height:1.4;}
+.kpi.warn .kpi-v{color:var(--red);}
+/* before/after */
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.ba-col h3{font-size:13px;font-weight:700;letter-spacing:-0.01em;margin-bottom:3px;display:flex;align-items:center;gap:7px;}
+.ba-col .tag{font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:var(--r-pill);}
+.tag-before{background:var(--red-light);color:var(--red);}
+.tag-after{background:#E7F4EE;color:var(--green);}
+.ba-note{font-size:12px;color:var(--muted);margin-bottom:14px;letter-spacing:-0.01em;}
+.row{display:flex;align-items:center;gap:9px;margin-bottom:7px;}
+.rank{font-size:11px;color:var(--muted-light);width:18px;flex-shrink:0;text-align:right;font-variant-numeric:tabular-nums;}
+.bterm{font-size:13px;width:96px;flex-shrink:0;letter-spacing:-0.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.bar-wrap{flex:1;height:16px;background:var(--border-soft);border-radius:4px;overflow:hidden;}
+.bar{height:100%;border-radius:4px;}
+.bar-noise{background:linear-gradient(90deg,#D8635399,#C0392B);}
+.bar-generic{background:#C3CAD4;}
+.bar-topic{background:linear-gradient(90deg,#4F86D6,#2563EB);}
+.bar-topic2{background:linear-gradient(90deg,#1FA877,#0E8A5F);}
+.bval{font-size:11px;color:var(--muted-light);width:42px;flex-shrink:0;font-variant-numeric:tabular-nums;}
+.flag{font-size:10px;font-weight:600;color:var(--red);background:var(--red-light);padding:1px 6px;border-radius:var(--r-pill);margin-left:2px;}
+.takeaway{margin-top:20px;background:var(--accent-light);border:0.5px solid var(--accent-mid);border-radius:var(--r-md);padding:15px 18px;font-size:13.5px;color:var(--navy-soft);line-height:1.65;letter-spacing:-0.01em;}
+.takeaway b{color:var(--navy);font-weight:700;}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:16px;font-size:11.5px;color:var(--muted);}
+.legend span{display:inline-flex;align-items:center;gap:6px;}
+.dot{width:10px;height:10px;border-radius:3px;display:inline-block;}
+/* dict + pipeline */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.minihead{font-size:13px;font-weight:700;margin-bottom:12px;letter-spacing:-0.01em;}
+.flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;}
+.flbox{background:var(--parchment);border:0.5px solid var(--border);border-radius:var(--r-sm);padding:9px 13px;text-align:center;line-height:1.35;}
+.flbox b{font-size:17px;font-weight:700;display:block;letter-spacing:-0.02em;}
+.flarr{color:var(--muted-light);font-weight:700;}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;}
+.chip{font-size:11.5px;background:var(--red-light);color:var(--red);border:0.5px solid #E8C9C3;padding:3px 10px;border-radius:var(--r-pill);}
+.codeblock{background:#0F1B2C;color:#cfd8e6;border-radius:var(--r-md);padding:16px 18px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.7;overflow-x:auto;}
+.codeblock .cm{color:#7c8aa0;}
+.codeblock .gn{color:#7ED0A8;}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px;}
+.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:0.5px solid var(--border-soft);letter-spacing:-0.01em;}
+.tbl th{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:0.02em;}
+.tbl td.t{color:var(--red);font-weight:500;}
+footer{padding:32px 0 56px;text-align:center;font-size:12.5px;color:var(--muted-light);line-height:1.7;}
+@media(max-width:680px){
+.kpis{grid-template-columns:repeat(2,1fr);}
+.ba,.two{grid-template-columns:1fr;}
+.card{padding:22px 18px;}
+h1.title{font-size:26px;}
+}
+</style>
+</head>
+<body>
+
+<div class="subnav"><div class="wrap">
+<span class="subnav-title">버즈 데이터 품질 · 키워드 추출</span>
+<a href="https://doyeon-del.github.io/">← 포트폴리오</a>
+</div></div>
+
+<div class="wrap">
+
+<!-- HERO -->
+<div class="hero">
+<div class="badge-row">
+<span class="badge badge-demo">재현 데모 · 합성 데이터</span>
+<span class="badge badge-stack">Python · SQL · TF-IDF</span>
+</div>
+<h1 class="title">버즈 데이터, 분석에 넘기기 전에<br>품질을 점검하고 노이즈를 걷어내기</h1>
+<p class="lede">데이터마케팅코리아 데이터컨설팅팀 인턴 당시, 네이버 검색·카페·블로그·BigKinds에서 매일 들어오던 <strong>버즈 데이터</strong>를 분석가에게 넘기기 전에 점검하고, 키워드 추출을 망치는 <strong>언론사명 노이즈</strong>를 사전으로 걸러내던 작업이 있었습니다. 회사 데이터는 공개할 수 없어, 같은 구조·같은 품질 이슈를 <strong>합성 데이터로 재현</strong>해 과정을 그대로 보여줍니다.</p>
+<div class="disclaim">
+<b>이 페이지에 대해.</b> 모든 데이터는 규칙 기반으로 생성한 <b>더미 데이터(1,575행)</b>이며 실제 고객사 데이터가 아닙니다. 반면 <b>QC 수치와 TF-IDF 순위는 그 합성 데이터에 대해 실제로 계산된 값</b>입니다 — 숫자를 임의로 적지 않았습니다. 생성·분석 코드는 모두 레포에 있습니다.
+</div>
+</div>
+
+<!-- QC -->
+<section><div class="card">
+<div class="eyebrow">STEP 1 — 데이터 품질 점검</div>
+<div class="h2">매일 적재된 데이터를 SQL로 먼저 검수</div>
+<p class="sub">분석에 넘기기 전, 필수값 NULL·완전중복·URL 근접중복·타임스탬프 정합성을 점검합니다. (BigQuery Standard SQL, 데모는 CSV 폴백으로도 동일 로직 실행)</p>
+<div class="kpis" id="kpis"></div>
+<div class="takeaway" id="qc-take"></div>
+</div></section>
+
+<!-- BEFORE / AFTER -->
+<section><div class="card">
+<div class="eyebrow">STEP 2 — 키워드 추출 Before / After</div>
+<div class="h2">왜 불용어 사전이 필요했나</div>
+<p class="sub">TF-IDF로 버즈의 핵심 키워드를 뽑을 때, 본문에 거듭 인용된 <b>언론사명</b>이 토픽보다 높은 가중치를 받아 상위를 잠식합니다. 같은 코퍼스에 불용어 사전을 적용하기 <b>전·후</b>의 Top-12를 실제로 계산해 나란히 둔 결과입니다.</p>
+<div class="ba">
+<div class="ba-col">
+<h3><span class="tag tag-before">BEFORE</span> 사전 미적용</h3>
+<div class="ba-note">원문 그대로 TF-IDF → 1·2위가 언론사명</div>
+<div id="before"></div>
+</div>
+<div class="ba-col">
+<h3><span class="tag tag-after">AFTER</span> 불용어 사전 적용</h3>
+<div class="ba-note">언론사명·범용어 제거 → ETF 토픽이 상위로</div>
+<div id="after"></div>
+</div>
+</div>
+<div class="legend">
+<span><i class="dot bar-noise"></i> 언론사명 (노이즈)</span>
+<span><i class="dot bar-generic"></i> 범용어</span>
+<span><i class="dot bar-topic"></i> ETF 토픽 (Before)</span>
+<span><i class="dot bar-topic2"></i> ETF 토픽 (After)</span>
+</div>
+<div class="takeaway" id="ba-take"></div>
+</div></section>
+
+<!-- DICT + REPRO -->
+<section><div class="card">
+<div class="eyebrow">STEP 3 — 불용어 사전 & 재현</div>
+<div class="h2">정규식 자동 추출 + 수기 사전 병합</div>
+<p class="sub">‘…신문 / …뉴스’ 패턴을 정규표현식으로 자동 추출하고, 운영 중 누적된 범용어·상용구를 수기 사전과 병합해 운용했습니다. (실무 사전은 1만 행 규모, 본 데모는 축약 샘플)</p>
+<div class="two">
+<div>
+<div class="minihead">사전 구성</div>
+<div class="flow">
+<div class="flbox"><b id="sw-auto">5</b>정규식 자동</div>
+<span class="flarr">+</span>
+<div class="flbox"><b id="sw-manual">18</b>수기 사전</div>
+<span class="flarr">→</span>
+<div class="flbox" style="background:var(--accent-light);border-color:var(--accent-mid);"><b id="sw-merged">18</b>병합 적용</div>
+</div>
+<div class="chips" id="sw-sample" style="margin-top:14px;"></div>
+</div>
+<div>
+<div class="minihead">사전 샘플 (stopword_dict_sample.csv)</div>
+<table class="tbl">
+<thead><tr><th>term</th><th>type</th><th>reason</th></tr></thead>
+<tbody>
+<tr><td class="t">한국경제신문</td><td>press_name</td><td>언론사명</td></tr>
+<tr><td class="t">머니투데이뉴스</td><td>press_name</td><td>언론사명</td></tr>
+<tr><td class="t">시장</td><td>generic</td><td>변별력 없음</td></tr>
+<tr><td class="t">전망</td><td>generic</td><td>변별력 없음</td></tr>
+<tr><td class="t">according</td><td>noise</td><td>영문 혼입</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="minihead" style="margin-top:24px;">직접 재현하기</div>
+<div class="codeblock">
+<span class="cm"># 합성 데이터 생성 → 품질점검 + TF-IDF Before/After</span><br>
+<span class="gn">$</span> python3 src/generate_synthetic_buzz.py<br>
+<span class="gn">$</span> python3 src/run_analysis.py<br>
+<span class="cm"># BigQuery로 점검하려면 sql/quality_check.sql 실행</span>
+</div>
+</div></section>
+
+</div>
+
+<footer>
+이도연 · Doyeon Lee — 버즈 데이터 품질 점검 재현 데모<br>
+합성 데이터 기반 · 실제 고객사 데이터 아님 · <a href="https://github.com/doyeon-del/buzz-data-quality-demo" style="color:var(--accent);">GitHub</a>
+</footer>
+
+<script>
+const DATA = /*__RESULTS__*/{"generated_at": "2024-04-01", "note": "합성 데이터 기반 재현 데모 — 실제 고객사 데이터 아님", "qc": {"total_rows": 1575, "null_keyword": 61, "null_keyword_pct": 3.87, "null_timestamp": 23, "full_duplicate_rows": 75, "url_near_duplicate_rows": 75, "unparsable_timestamp": 0, "clean_rows": 1500}, "stopwords": {"auto_count": 5, "manual_count": 18, "merged_count": 18, "auto_sample": ["머니투데이뉴스", "서울경제신문", "아시아경제신문", "이데일리뉴스", "한국경제신문"]}, "top_n": 12, "tfidf_before": [{"term": "한국경제신문", "score": 0.1563}, {"term": "머니투데이뉴스", "score": 0.1215}, {"term": "시장", "score": 0.1146}, {"term": "투자", "score": 0.1123}, {"term": "전망", "score": 0.1077}, {"term": "TIGER", "score": 0.0916}, {"term": "2차전지", "score": 0.091}, {"term": "나스닥", "score": 0.0891}, {"term": "리츠", "score": 0.0881}, {"term": "금리", "score": 0.086}, {"term": "월배당", "score": 0.0858}, {"term": "채권", "score": 0.0855}], "tfidf_after": [{"term": "2차전지", "score": 0.1317}, {"term": "TIGER", "score": 0.1299}, {"term": "리츠", "score": 0.1276}, {"term": "나스닥", "score": 0.1273}, {"term": "채권", "score": 0.1248}, {"term": "월배당", "score": 0.124}, {"term": "분배금", "score": 0.1238}, {"term": "금리", "score": 0.1219}, {"term": "환율", "score": 0.1206}, {"term": "추종오차", "score": 0.1191}, {"term": "배당", "score": 0.1184}, {"term": "반도체", "score": 0.1181}], "press_terms_in_before_topN": ["한국경제신문", "머니투데이뉴스"], "press_count_in_before_topN": 2, "nontopic_in_before_topN": ["한국경제신문", "머니투데이뉴스", "시장", "투자", "전망"], "nontopic_count_before": 5, "nontopic_count_after": 0};
+
+function bclass(term, side){
+  if(/.+(신문|뉴스)$/.test(term)) return 'bar-noise';
+  if(DATA._generic.includes(term)) return 'bar-generic';
+  return side==='after' ? 'bar-topic2' : 'bar-topic';
+}
+function renderBars(id, list, side, max){
+  const el=document.getElementById(id);
+  el.innerHTML=list.map((t,i)=>{
+    const w=Math.round(t.score/max*100);
+    const noise=/.+(신문|뉴스)$/.test(t.term);
+    return `<div class="row">
+      <span class="rank">${i+1}</span>
+      <span class="bterm">${t.term}${noise?'<span class="flag">사명</span>':''}</span>
+      <span class="bar-wrap"><span class="bar ${bclass(t.term,side)}" style="width:${w}%"></span></span>
+      <span class="bval">${t.score.toFixed(3)}</span>
+    </div>`;
+  }).join('');
+}
+function init(){
+  const d=DATA, q=d.qc;
+  document.getElementById('kpis').innerHTML=[
+    {v:q.total_rows.toLocaleString(),l:'적재 총 행수',w:0},
+    {v:q.null_keyword,s:` (${q.null_keyword_pct}%)`,l:'키워드 NULL',w:1},
+    {v:q.full_duplicate_rows,l:'완전중복 행',w:1},
+    {v:q.url_near_duplicate_rows,l:'URL 근접중복',w:1},
+  ].map(k=>`<div class="kpi ${k.w?'warn':''}"><div class="kpi-v">${k.v}${k.s?`<small>${k.s}</small>`:''}</div><div class="kpi-l">${k.l}</div></div>`).join('');
+  document.getElementById('qc-take').innerHTML=
+    `점검 결과 <b>${(q.full_duplicate_rows+q.url_near_duplicate_rows).toLocaleString()}건의 중복</b>과 <b>키워드 NULL ${q.null_keyword}건</b>을 적재 단계에서 분리해, 분석에는 정합성이 확보된 <b>${q.clean_rows.toLocaleString()}행</b>만 넘겼습니다.`;
+
+  const max=Math.max(...d.tfidf_before.map(t=>t.score),...d.tfidf_after.map(t=>t.score));
+  renderBars('before',d.tfidf_before,'before',max);
+  renderBars('after',d.tfidf_after,'after',max);
+  document.getElementById('ba-take').innerHTML=
+    `사전 적용 전 Top-12에는 토픽과 무관한 항목이 <b>${d.nontopic_count_before}개</b>(그중 언론사명 ${d.press_count_in_before_topN}개가 1·2위)였습니다. 사전 적용 후에는 <b>${d.nontopic_count_after}개</b> — Top-12가 전부 ETF 토픽 키워드로 채워졌습니다.`;
+
+  document.getElementById('sw-auto').textContent=d.stopwords.auto_count;
+  document.getElementById('sw-manual').textContent=d.stopwords.manual_count;
+  document.getElementById('sw-merged').textContent=d.stopwords.merged_count;
+  document.getElementById('sw-sample').innerHTML=
+    d.stopwords.auto_sample.slice(0,6).map(t=>`<span class="chip">${t}</span>`).join('');
+}
+if(DATA){DATA._generic=['시장','전망','투자'];init();}
+</script>
+</body>
+</html>

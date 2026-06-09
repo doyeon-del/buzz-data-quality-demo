@@ -1,0 +1,141 @@
+{
+  "generated_at": "2024-04-01",
+  "note": "합성 데이터 기반 재현 데모 — 실제 고객사 데이터 아님",
+  "qc": {
+    "total_rows": 1575,
+    "null_keyword": 61,
+    "null_keyword_pct": 3.87,
+    "null_timestamp": 23,
+    "full_duplicate_rows": 75,
+    "url_near_duplicate_rows": 75,
+    "unparsable_timestamp": 0,
+    "clean_rows": 1500
+  },
+  "stopwords": {
+    "auto_count": 5,
+    "manual_count": 18,
+    "merged_count": 18,
+    "auto_sample": [
+      "머니투데이뉴스",
+      "서울경제신문",
+      "아시아경제신문",
+      "이데일리뉴스",
+      "한국경제신문"
+    ]
+  },
+  "top_n": 12,
+  "tfidf_before": [
+    {
+      "term": "한국경제신문",
+      "score": 0.1563
+    },
+    {
+      "term": "머니투데이뉴스",
+      "score": 0.1215
+    },
+    {
+      "term": "시장",
+      "score": 0.1146
+    },
+    {
+      "term": "투자",
+      "score": 0.1123
+    },
+    {
+      "term": "전망",
+      "score": 0.1077
+    },
+    {
+      "term": "TIGER",
+      "score": 0.0916
+    },
+    {
+      "term": "2차전지",
+      "score": 0.091
+    },
+    {
+      "term": "나스닥",
+      "score": 0.0891
+    },
+    {
+      "term": "리츠",
+      "score": 0.0881
+    },
+    {
+      "term": "금리",
+      "score": 0.086
+    },
+    {
+      "term": "월배당",
+      "score": 0.0858
+    },
+    {
+      "term": "채권",
+      "score": 0.0855
+    }
+  ],
+  "tfidf_after": [
+    {
+      "term": "2차전지",
+      "score": 0.1317
+    },
+    {
+      "term": "TIGER",
+      "score": 0.1299
+    },
+    {
+      "term": "리츠",
+      "score": 0.1276
+    },
+    {
+      "term": "나스닥",
+      "score": 0.1273
+    },
+    {
+      "term": "채권",
+      "score": 0.1248
+    },
+    {
+      "term": "월배당",
+      "score": 0.124
+    },
+    {
+      "term": "분배금",
+      "score": 0.1238
+    },
+    {
+      "term": "금리",
+      "score": 0.1219
+    },
+    {
+      "term": "환율",
+      "score": 0.1206
+    },
+    {
+      "term": "추종오차",
+      "score": 0.1191
+    },
+    {
+      "term": "배당",
+      "score": 0.1184
+    },
+    {
+      "term": "반도체",
+      "score": 0.1181
+    }
+  ],
+  "press_terms_in_before_topN": [
+    "한국경제신문",
+    "머니투데이뉴스"
+  ],
+  "press_count_in_before_topN": 2,
+  "nontopic_in_before_topN": [
+    "한국경제신문",
+    "머니투데이뉴스",
+    "시장",
+    "투자",
+    "전망"
+  ],
+  "nontopic_count_before": 5,
+  "nontopic_count_after": 0
+}
